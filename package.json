@@ -1,0 +1,19 @@
+{
+  "name": "hearthbook",
+  "version": "1.0.0",
+  "description": "A cozy, indie-game styled recipe book. Turn the pages, write new recipes. Backed by MongoDB.",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "mongoose": "^8.9.5"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
