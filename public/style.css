@@ -467,3 +467,43 @@ textarea.ink-input:focus { border: 2px solid var(--accent); }
   .portrait-frame img, .endpaper-note img, .toast.show img, #scaler { animation: none !important; }
   .tw, .wisp, .ring, .bub, .glint { opacity: 0; animation: none !important; }
 }
+
+/* ---------- touch & small screens ---------- */
+.top-actions { display: flex; align-items: center; gap: 6px; }
+.m-tabs { display: none; gap: 2px; }
+.m-tabs .px-btn.active { box-shadow: 0 0 0 3px #fff, 0 4px 0 var(--sh); }
+@media (hover: none) {
+  .px-btn:hover { transform: none; filter: none; }
+  .corner:hover { width: 36px; height: 36px; }
+  .corner { width: 48px; height: 48px; }
+}
+
+/* single-page mode: one page fills the phone, the book slides to show the left or right half */
+.single .m-tabs { display: flex; }
+.single .tabs { display: none; }
+.single .topbar { top: calc(10px + env(safe-area-inset-top)); left: 12px; right: 12px; }
+.single .logo { font-size: 21px; gap: 6px; }
+.single .logo img { width: 32px; height: 32px; }
+.single #stage { display: block; padding: 0; overflow: hidden; }
+.single #scaler {
+  position: absolute; width: var(--pw); left: 50%; margin-left: calc(var(--pw) * -.5);
+  top: calc(64px + (100% - 148px) / 2); margin-top: calc(var(--ph) * -.5);
+}
+.single #book { width: calc(var(--pw) * 2); margin-left: calc(var(--pw) * -.5); }
+/* hide the neighbouring page that would otherwise peek in at the screen edges */
+.single #scaler:has(.show-r) { clip-path: inset(-80px -20px -120px 0); }
+.single #scaler:has(.show-l) { clip-path: inset(-80px 0 -120px -20px); }
+.single #book.show-r { transform: translateX(calc(var(--pw) * -.5)); }
+.single #book.show-l { transform: translateX(calc(var(--pw) * .5)); }
+.single #book.show-r .book-base { left: calc(50% - 6px); right: -16px; }
+.single #book.show-l .book-base { left: -16px; right: calc(50% - 6px); }
+.single #book.show-r .book-base::before, .single #book.show-l .book-base::after { opacity: 0; }
+.single #book.show-r .book-base::after, .single #book.show-l .book-base::before { opacity: 1; }
+.single .hud { bottom: calc(14px + env(safe-area-inset-bottom)); left: 12px; right: 12px; gap: 10px; }
+.single .hud-label { flex: 1 1 auto; min-width: 0; max-width: none; font-size: 15px; padding: 10px 14px; }
+.single #prev, .single #next { flex: none; width: 52px; height: 52px; }
+.single .toast { top: calc(10px + env(safe-area-inset-top)); max-width: calc(100vw - 24px); }
+.single .dialog-box { grid-template-columns: 56px 1fr; gap: 12px; padding: 18px; }
+.single .portrait-frame img { width: 54px; height: 54px; }
+.single .dialog-actions { flex-wrap: wrap; }
+@media (max-width: 400px) { .single .logo { font-size: 0; } }

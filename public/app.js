@@ -190,7 +190,10 @@
   function loadDraft() {
     try { return { ...emptyDraft(), ...JSON.parse(localStorage.getItem('hb-draft') || '{}') }; } catch { return emptyDraft(); }
   }
-  const state = { recipes: [], current: 0, editingId: null, draft: loadDraft(), busy: false, offline: false };
+  // side: in single-page (phone) mode, which half of the open spread is on screen ('L' or 'R')
+  const state = { recipes: [], current: 0, side: 'R', editingId: null, draft: loadDraft(), busy: false, offline: false };
+  let single = false;
+  const TOUCH = matchMedia('(pointer: coarse)').matches;
   const saveDraft = () => { if (!state.editingId) localStorage.setItem('hb-draft', JSON.stringify(state.draft)); };
 
   const book = $('#book');
@@ -223,7 +226,7 @@
           <img class="art cover-icon" src="${icon('pot')}" alt="">
           <div class="cover-sub">recipes &amp; kitchen spells</div>
           <div class="cover-owner">${owner ? 'property of ' + esc(owner) : ''}</div>
-          <div class="cover-hint blink">&#9654; click to open</div>
+          <div class="cover-hint blink">&#9654; ${TOUCH ? 'tap' : 'click'} to open</div>
         </div></div>`;
     },
 
@@ -233,8 +236,9 @@
           value="${esc(localStorage.getItem('hb-owner') || '')}">
         <div class="card-label" style="margin-top:20px">How to use</div>
         <ul class="howto">
-          <li><kbd>&#9664;</kbd> <kbd>&#9654;</kbd> arrow keys turn pages</li>
-          <li>or click the curled page corners</li>
+          ${TOUCH
+            ? '<li>swipe left / right to turn pages</li><li>or tap the curled page corners</li>'
+            : '<li><kbd>&#9664;</kbd> <kbd>&#9654;</kbd> arrow keys turn pages</li><li>or click the curled page corners</li>'}
           <li>tick ingredients as you gather them</li>
           <li>pull the green tab to write a recipe</li>
         </ul></div>`,
@@ -341,7 +345,7 @@
           <i class="brk tl"></i><i class="brk tr"></i><i class="brk bl"></i><i class="brk br"></i>
           <img class="art cover-icon" src="${icon('pot')}" alt="">
           <div class="cover-owner">HEARTHBOOK</div>
-          <div class="cover-hint blink">&#9664; click to reopen</div>
+          <div class="cover-hint blink">&#9664; ${TOUCH ? 'tap' : 'click'} to reopen</div>
         </div></div>`,
   };
 
@@ -368,7 +372,12 @@
   let zTop = 1000;
   const baseZ = (k) => (leaves[k].classList.contains('flipped') ? k + 1 : leaves.length - k + 1);
 
-  function rebuild(at) {
+  // Which half of a spread to land on in single-page mode: the contents page sits on the
+  // right of its spread, everything else (recipes, the form, the end) starts on the left.
+  const sideFor = (c) => (c <= 1 ? 'R' : 'L');
+
+  function rebuild(at, side = at === state.current ? state.side : sideFor(at)) {
+    state.side = side;
     const pages = buildPages();
     book.classList.add('no-anim');
     leavesEl.textContent = '';
@@ -401,11 +410,22 @@
     leaf._settle = setTimeout(() => { leaf.classList.remove('turning'); leaf.style.zIndex = baseZ(k); }, FLIP_MS);
   }
 
-  async function goTo(target) {
+  async function goTo(target, side = sideFor(target)) {
     target = Math.max(0, Math.min(leaves.length, target));
-    if (state.busy || target === state.current) return;
+    if (target === 0) side = 'R';
+    if (target === leaves.length) side = 'L';
+    const sameSide = !single || side === state.side;
+    if (state.busy || (target === state.current && sameSide)) return;
     state.busy = true;
     if (book.contains(document.activeElement)) document.activeElement.blur();
+    state.side = side;
+    if (target === state.current) { // single-page mode: just slide to the other half of the spread
+      Sound.flip();
+      syncState();
+      await sleep(FLIP_MS * 0.7);
+      state.busy = false;
+      return;
+    }
     const dir = Math.sign(target - state.current);
     const steps = Math.abs(target - state.current);
     const gap = steps > 1 ? Math.max(45, Math.min(160, 700 / steps)) : 0;
@@ -416,7 +436,13 @@
     await sleep(FLIP_MS);
     state.busy = false;
   }
-  const turn = (dir) => goTo(state.current + dir);
+  // Faces in reading order: the right page of spread c is face 2c, its left page is 2c-1.
+  const faceNow = () => state.current * 2 - (state.side === 'L' ? 1 : 0);
+  function turn(dir) {
+    if (!single) return goTo(state.current + dir);
+    const f = Math.max(0, Math.min(leaves.length * 2 - 1, faceNow() + dir));
+    return f % 2 ? goTo((f + 1) / 2, 'L') : goTo(f / 2, 'R');
+  }
 
   const visibleFaces = (c = state.current) => [leaves[c - 1]?.children[1], leaves[c]?.children[0]].filter(Boolean);
 
@@ -424,14 +450,19 @@
     const c = state.current, N = leaves.length;
     book.classList.toggle('at-front', c === 0);
     book.classList.toggle('at-back', c === N);
-    // only the two visible faces are interactive / focusable
-    leaves.forEach((l, k) => { l.children[0].inert = k !== c; l.children[1].inert = k !== c - 1; });
-    $('#prev').disabled = c === 0;
-    $('#next').disabled = c === N;
+    if (c === 0) state.side = 'R';
+    if (c === N) state.side = 'L';
+    const showL = !single || state.side === 'L', showR = !single || state.side === 'R';
+    book.classList.toggle('show-l', single && state.side === 'L');
+    book.classList.toggle('show-r', single && state.side === 'R');
+    // only the visible faces are interactive / focusable
+    leaves.forEach((l, k) => { l.children[0].inert = !(k === c && showR); l.children[1].inert = !(k === c - 1 && showL); });
+    $('#prev').disabled = single ? faceNow() === 0 : c === 0;
+    $('#next').disabled = single ? faceNow() === N * 2 - 1 : c === N;
     $('#hud-label').textContent = label(c, N);
     history.replaceState(null, '', c ? `#page=${c}` : location.pathname);
     const n = state.recipes.length;
-    $$('.tab').forEach((t) => t.classList.toggle('active',
+    $$('[data-tab]').forEach((t) => t.classList.toggle('active',
       (t.dataset.tab === 'toc' && c === 1) || (t.dataset.tab === 'form' && c === n + 2) || (t.dataset.tab === 'fin' && c === n + 3)));
   }
 
@@ -647,6 +678,21 @@
 
   $('#prev').addEventListener('click', () => turn(-1));
   $('#next').addEventListener('click', () => turn(1));
+  $$('.m-tabs [data-tab]').forEach((b) => b.addEventListener('click', () => goTo(spread[b.dataset.tab]())));
+
+  // swipe to turn pages (horizontal flicks only, so scrolling a page still works)
+  let swipe = null;
+  const stage = $('#stage');
+  stage.addEventListener('touchstart', (e) => {
+    const t = e.touches[0];
+    swipe = e.touches.length === 1 && !e.target.closest('input, textarea') ? { x: t.clientX, y: t.clientY, t: Date.now() } : null;
+  }, { passive: true });
+  stage.addEventListener('touchend', (e) => {
+    if (!swipe) return;
+    const t = e.changedTouches[0], dx = t.clientX - swipe.x, dy = t.clientY - swipe.y, quick = Date.now() - swipe.t < 700;
+    swipe = null;
+    if (quick && Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.4) turn(dx < 0 ? 1 : -1);
+  }, { passive: true });
 
   const muteBtn = $('#mute');
   const paintMute = () => { muteBtn.textContent = Sound.muted ? '♪ off' : '♪ on'; };
@@ -654,9 +700,28 @@
   paintMute();
 
   /* ================= ambience ================= */
+  // Wide screens get the open two-page spread; portrait / narrow screens get one page at a
+  // time, scaled to the screen width and stretched taller to use the whole phone.
+  const CHROME_TOP = 64, CHROME_BOTTOM = 84;
   function fit() {
-    const s = Math.min((innerWidth - 40) / (PW * 2 + 120), (innerHeight - 140) / (PH + 50), 1.3);
+    // don't reflow while the on-screen keyboard is up — it shrinks the viewport
+    if (single && document.activeElement?.matches('input, textarea')) return;
+    const w = innerWidth, h = innerHeight;
+    const wasSingle = single;
+    single = w < 720 || w < h * 0.95;
+    document.body.classList.toggle('single', single);
+    let s, ph = PH;
+    if (single) {
+      const avail = h - CHROME_TOP - CHROME_BOTTOM;
+      s = Math.min((w - 28) / PW, 1.4);
+      ph = Math.min(PH * 1.5, avail / s);
+      if (ph < 540) { ph = 540; s = avail / ph; }
+    } else {
+      s = Math.min((w - 40) / (PW * 2 + 120), (h - 140) / (PH + 50), 1.3);
+    }
+    root.setProperty('--ph', Math.round(ph) + 'px');
     root.setProperty('--scale', Math.max(0.3, s).toFixed(3));
+    if (wasSingle !== single && leaves.length) syncState();
   }
 
   function motes() {
@@ -738,7 +803,7 @@
       state.recipes = await api('GET', '/api/recipes');
       rebuild(startPage);
       if (startPage) return;
-      say(`Mrrow! ${state.recipes.length} recipe${state.recipes.length === 1 ? '' : 's'} in the book. Click the cover to open it.`);
+      say(`Mrrow! ${state.recipes.length} recipe${state.recipes.length === 1 ? '' : 's'} in the book. ${TOUCH ? 'Tap' : 'Click'} the cover to open it.`);
     } catch {
       state.offline = true;
       rebuild(0);

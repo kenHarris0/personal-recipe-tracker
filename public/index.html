@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f3a395">
   <title>Hearthbook · a cozy recipe book</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -392,7 +393,13 @@
 
   <header class="topbar">
     <div class="logo"><img id="logo-icon" class="art" alt="">Hearthbook</div>
-    <button id="mute" class="px-btn small ghost" type="button" title="Toggle sound">♪ on</button>
+    <div class="top-actions">
+      <nav class="m-tabs" aria-label="Bookmarks">
+        <button class="px-btn small" type="button" data-tab="toc">Contents</button>
+        <button class="px-btn small green" type="button" data-tab="form">+ New</button>
+      </nav>
+      <button id="mute" class="px-btn small ghost" type="button" title="Toggle sound">♪ on</button>
+    </div>
   </header>
 
   <main id="stage">
